@@ -1,12 +1,5 @@
 export const runtime = "nodejs";
 
-import twilio from "twilio";
-
-const client = twilio(
-  process.env.TWILIO_ACCOUNT_SID,
-  process.env.TWILIO_AUTH_TOKEN
-);
-
 export async function POST(request: Request) {
   const { phone, roomId, role } = await request.json();
 
@@ -14,19 +7,34 @@ export async function POST(request: Request) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const from = process.env.TWILIO_PHONE_NUMBER;
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const joinUrl = `${baseUrl}/room/${roomId}?role=${role}`;
 
-  try {
-    await client.messages.create({
-      body: `You've been challenged to a Fair Fight! Join here to make your case: ${joinUrl}`,
-      from: process.env.TWILIO_PHONE_NUMBER,
-      to: phone,
-    });
-
-    return Response.json({ success: true });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to send SMS";
-    return Response.json({ error: message }, { status: 500 });
+  if (!accountSid || !authToken || !from) {
+    return Response.json({ error: "SMS not configured" }, { status: 500 });
   }
+
+  const joinUrl = `${baseUrl}/room/${roomId}?role=${role}`;
+  const body = `You've been challenged to a Fair Fight! Join here to make your case: ${joinUrl}`;
+
+  const res = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ To: phone, From: from, Body: body }).toString(),
+    }
+  );
+
+  if (!res.ok) {
+    const err = await res.json();
+    return Response.json({ error: err.message || "Failed to send SMS" }, { status: 500 });
+  }
+
+  return Response.json({ success: true });
 }
