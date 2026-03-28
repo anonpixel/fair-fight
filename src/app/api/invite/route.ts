@@ -1,3 +1,5 @@
+export const runtime = "nodejs";
+
 import twilio from "twilio";
 
 const client = twilio(
