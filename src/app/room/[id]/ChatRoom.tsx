@@ -534,6 +534,38 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
           <div className="flex-1 bg-rose-50/30" />
         </div>
 
+        {/* Session ended — inline conclusion */}
+        {sessionEnded && (
+          <div className="flex flex-col items-center gap-4 px-6 py-8 border-t-2 border-amber-200 bg-amber-50/60">
+            <DrPhilIcon className="w-12 h-12 fill-amber-500" />
+            <div className="text-center">
+              <p className="text-slate-800 font-black text-xl mb-1">Case closed.</p>
+              <p className="text-slate-500 text-sm leading-relaxed max-w-xs">
+                I&apos;ve resolved your issue. The truth has been spoken. Would you like to have another argument?
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 w-full max-w-xs">
+              <button
+                onClick={async () => {
+                  if (!channelRef.current || newFightState !== "idle") return;
+                  setNewFightState("requesting");
+                  await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
+                }}
+                disabled={newFightState === "requesting"}
+                className="w-full py-2.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50 text-sm"
+              >
+                {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
+              </button>
+              <a
+                href="/"
+                className="w-full py-2.5 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block text-center"
+              >
+                No, we&apos;re good
+              </a>
+            </div>
+          </div>
+        )}
+
         <div ref={bottomRef} />
       </div>
 
@@ -565,38 +597,6 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
               >
                 Let&apos;s go
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Session ended overlay */}
-      {sessionEnded && (
-        <div className="absolute inset-0 bg-slate-900/80 flex items-center justify-center z-20">
-          <div className="bg-white rounded-2xl shadow-2xl px-8 py-8 max-w-sm w-full mx-4 text-center">
-            <DrPhilIcon className="w-14 h-14 fill-amber-500 mx-auto mb-4" />
-            <p className="text-slate-800 font-black text-xl mb-2">Case closed.</p>
-            <p className="text-slate-500 text-sm leading-relaxed mb-7">
-              I&apos;ve resolved your issue. The truth has been spoken. Would you like to have another argument?
-            </p>
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={async () => {
-                  if (!channelRef.current || newFightState !== "idle") return;
-                  setNewFightState("requesting");
-                  await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
-                }}
-                disabled={newFightState === "requesting"}
-                className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
-              >
-                {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
-              </button>
-              <a
-                href="/"
-                className="w-full py-3 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block"
-              >
-                No, we&apos;re good
-              </a>
             </div>
           </div>
         </div>
@@ -657,7 +657,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
       )}
 
       {/* Input */}
-      <div className="border-t border-slate-200 bg-white px-4 py-3 space-y-2 mb-[100px]">
+      <div className="border-t border-slate-200 bg-white px-4 py-3 space-y-2">
         <div className={`text-center text-xs font-medium py-1 rounded-lg ${
           myRole === "husband" ? "bg-blue-100 text-blue-800" : myRole === "wife" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-400"
         }`}>
