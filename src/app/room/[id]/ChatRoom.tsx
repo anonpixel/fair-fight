@@ -605,27 +605,57 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
                 </div>
               )}
 
-              <p className="text-slate-500 text-sm mb-5">Would you like to have another argument?</p>
-
-              <div className="flex flex-col gap-3">
-                <button
-                  onClick={async () => {
-                    if (!channelRef.current || newFightState !== "idle") return;
-                    setNewFightState("requesting");
-                    await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
-                  }}
-                  disabled={newFightState === "requesting"}
-                  className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
-                >
-                  {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
-                </button>
-                <a
-                  href="/"
-                  className="w-full py-3 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block"
-                >
-                  No, we&apos;re good
-                </a>
-              </div>
+              {newFightState === "receiving" ? (
+                <>
+                  <p className="text-slate-800 font-semibold text-sm mb-5">The other person wants to go again. Are you in?</p>
+                  <div className="flex gap-3">
+                    <button
+                      onClick={async () => {
+                        setNewFightState("idle");
+                        await channelRef.current?.send({ type: "broadcast", event: "new_fight_declined", payload: {} });
+                      }}
+                      className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
+                    >
+                      Not yet
+                    </button>
+                    <button
+                      onClick={async () => {
+                        setNewFightState("idle");
+                        setSessionEnded(false);
+                        await channelRef.current?.send({ type: "broadcast", event: "new_fight_accepted", payload: {} });
+                        await supabase.from("messages").delete().eq("room_id", roomId);
+                        setMessages([]);
+                      }}
+                      className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors"
+                    >
+                      Let&apos;s go
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-slate-500 text-sm mb-5">Would you like to have another argument?</p>
+                  <div className="flex flex-col gap-3">
+                    <button
+                      onClick={async () => {
+                        if (!channelRef.current || newFightState !== "idle") return;
+                        setNewFightState("requesting");
+                        await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
+                      }}
+                      disabled={newFightState === "requesting"}
+                      className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
+                    >
+                      {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
+                    </button>
+                    <a
+                      href="/"
+                      className="w-full py-3 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block"
+                    >
+                      No, we&apos;re good
+                    </a>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         );
