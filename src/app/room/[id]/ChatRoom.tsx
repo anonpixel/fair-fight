@@ -243,6 +243,9 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
       .on("broadcast", { event: "session_ended" }, () => {
         setSessionEnded(true);
       })
+      .on("broadcast", { event: "bot_typing" }, ({ payload }) => {
+        setBotTyping(payload.typing);
+      })
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState<{ role: string }>();
         const roles = new Set(Object.values(state).flatMap((s) => s.map((p) => p.role)));
@@ -278,6 +281,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
   async function runMediator(currentMessages: Message[], verdictMode: boolean) {
     if (botTyping) return;
     setBotTyping(true);
+    channelRef.current?.send({ type: "broadcast", event: "bot_typing", payload: { typing: true } });
 
     let botText = "";
     let localBotId = crypto.randomUUID();
@@ -324,6 +328,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
 
     botMessageRef.current = null;
     setBotTyping(false);
+    channelRef.current?.send({ type: "broadcast", event: "bot_typing", payload: { typing: false } });
 
     if (winner) {
       setTimeout(() => {
