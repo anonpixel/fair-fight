@@ -576,36 +576,60 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
       )}
 
       {/* Session ended overlay */}
-      {sessionEnded && (
-        <div className="absolute inset-0 bg-slate-900/80 flex items-center justify-center z-20">
-          <div className="bg-white rounded-2xl shadow-2xl px-8 py-8 max-w-sm w-full mx-4 text-center">
-            <DrPhilIcon className="w-14 h-14 fill-amber-500 mx-auto mb-4" />
-            <p className="text-slate-800 font-black text-xl mb-2">Case closed.</p>
-            <p className="text-slate-500 text-sm leading-relaxed mb-7">
-              I&apos;ve resolved your issue. The truth has been spoken. Would you like to have another argument?
-            </p>
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={async () => {
-                  if (!channelRef.current || newFightState !== "idle") return;
-                  setNewFightState("requesting");
-                  await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
-                }}
-                disabled={newFightState === "requesting"}
-                className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
-              >
-                {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
-              </button>
-              <a
-                href="/"
-                className="w-full py-3 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block"
-              >
-                No, we&apos;re good
-              </a>
+      {sessionEnded && (() => {
+        const verdictMsg = [...messages].reverse().find((m) => m.role === "bot" && m.verdict);
+        const winner = verdictMsg?.verdict?.winner;
+        const loser = winner === "husband" ? "wife" : "husband";
+        return (
+          <div className="absolute inset-0 bg-slate-900/80 flex items-center justify-center z-20 overflow-y-auto py-6">
+            <div className="bg-white rounded-2xl shadow-2xl px-8 py-8 max-w-sm w-full mx-4 text-center">
+              <DrPhilIcon className="w-14 h-14 fill-amber-500 mx-auto mb-4" />
+              <p className="text-slate-800 font-black text-xl mb-1">Case closed.</p>
+              <p className="text-slate-500 text-sm mb-5">I&apos;ve resolved your issue. The truth has been spoken.</p>
+
+              {winner && (
+                <div className="mb-6">
+                  <div className="flex gap-2 mb-4">
+                    <span className="flex-1 py-2 rounded-xl font-bold text-sm bg-green-100 text-green-800 border border-green-300 capitalize">
+                      {winner} ✓ Right
+                    </span>
+                    <span className="flex-1 py-2 rounded-xl font-bold text-sm bg-red-100 text-red-800 border border-red-300 capitalize">
+                      {loser} ✗ Wrong
+                    </span>
+                  </div>
+                  {verdictMsg && (
+                    <p className="text-amber-900 text-sm italic leading-relaxed bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                      &ldquo;{verdictMsg.text}&rdquo;
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <p className="text-slate-500 text-sm mb-5">Would you like to have another argument?</p>
+
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={async () => {
+                    if (!channelRef.current || newFightState !== "idle") return;
+                    setNewFightState("requesting");
+                    await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
+                  }}
+                  disabled={newFightState === "requesting"}
+                  className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
+                >
+                  {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
+                </button>
+                <a
+                  href="/"
+                  className="w-full py-3 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block"
+                >
+                  No, we&apos;re good
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Verdict request overlay */}
       {verdictState === "receiving" && verdictRequester && (
