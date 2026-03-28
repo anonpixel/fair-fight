@@ -99,6 +99,9 @@ function DrPhilIcon({ className }: { className?: string }) {
 function VerdictCard({ text, winner }: { text: string; winner: "husband" | "wife" }) {
   return (
     <div className="flex flex-col items-center gap-3 w-full px-2">
+      <div className="max-w-lg w-full px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm leading-relaxed text-center italic">
+        {text}
+      </div>
       <div className="flex items-center gap-3 w-full max-w-lg justify-center">
         <span className={`flex-1 text-center py-2 rounded-xl font-bold text-sm ${
           winner === "husband" ? "bg-green-100 text-green-800 border border-green-300" : "bg-red-100 text-red-800 border border-red-300"
@@ -110,9 +113,6 @@ function VerdictCard({ text, winner }: { text: string; winner: "husband" | "wife
         }`}>
           Wife — {winner === "wife" ? "✓ RIGHT" : "✗ WRONG"}
         </span>
-      </div>
-      <div className="max-w-lg w-full px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm leading-relaxed text-center italic">
-        {text}
       </div>
       <span className="flex items-center gap-1.5 text-xs text-slate-400">
         <DrPhilIcon className="w-4 h-4 fill-slate-400" />
@@ -395,75 +395,70 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
   const humanMessages = messages.filter((m) => m.role !== "bot");
 
   return (
-    <div className="relative flex flex-col h-screen bg-slate-50">
+    <div className="relative flex flex-col h-[100dvh] bg-slate-50">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-700 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div>
-            <a href="/" className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-rose-400 hover:opacity-80 transition-opacity">
-              Fair Fight
-            </a>
-            <button
-              onClick={copyLink}
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors"
-            >
-              <span className="font-mono tracking-widest">{roomId}</span>
-              <span>{copied ? "✓ Copied" : "Copy link"}</span>
-            </button>
-          </div>
-          <button
-            onClick={async () => {
-              if (!channelRef.current || newFightState !== "idle") return;
-              setNewFightState("requesting");
-              await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
-            }}
-            disabled={newFightState !== "idle"}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors disabled:cursor-not-allowed ${
-              newFightState === "declined"
-                ? "bg-red-900/40 text-red-400 border border-red-700"
-                : newFightState === "requesting"
-                ? "border border-slate-600 text-slate-500"
-                : "border border-slate-600 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            {newFightState === "requesting" ? "Waiting..." : newFightState === "declined" ? "They said not yet" : "New Fight"}
-          </button>
+      <header className="grid grid-cols-3 items-center px-3 py-2.5 bg-slate-900 border-b border-slate-700 shadow-sm shrink-0">
+        {/* Left — brand */}
+        <div>
+          <a href="/" className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-rose-400 hover:opacity-80 transition-opacity">
+            Fair Fight
+          </a>
         </div>
-        <div className="flex items-center gap-3">
+
+        {/* Center — room code + copy */}
+        <div className="flex flex-col items-center">
+          <div className="flex items-center gap-1.5">
+            <span className="hidden sm:inline text-[10px] text-slate-500 uppercase tracking-widest">Join Code</span>
+            <span className="font-mono text-xs font-bold tracking-[0.2em] text-white">
+              {roomId}
+            </span>
+          </div>
+          <a
+            href={`/room/${roomId}?role=${myRole === "husband" ? "wife" : "husband"}`}
+            onClick={(e) => { e.preventDefault(); copyLink(); }}
+            className="text-[10px] text-blue-400 hover:text-blue-300 transition-colors"
+          >
+            {copied ? "✓ Copied!" : "Copy invite link"}
+          </a>
+        </div>
+
+        {/* Right — verdict + live */}
+        <div className="flex items-center justify-end gap-2">
           <button
             onClick={handleVerdictRequest}
             disabled={botTyping || humanMessages.length < 2 || verdictState !== "idle"}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg disabled:cursor-not-allowed transition-colors ${
+            className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg disabled:cursor-not-allowed transition-colors ${
               humanMessages.length < 2 ? "invisible" : ""
             } ${
               verdictState === "declined"
-                ? "bg-red-100 text-red-700 border border-red-200"
+                ? "bg-red-900/50 text-red-400 border border-red-700"
                 : "bg-slate-700 text-white hover:bg-slate-600 disabled:opacity-40"
             }`}
           >
-            {verdictState === "requesting" ? "Waiting..." : verdictState === "declined" ? "They said not yet" : "Skip to Verdict"}
+            <span className="sm:hidden">{verdictState === "requesting" ? "..." : verdictState === "declined" ? "Declined" : "Verdict"}</span>
+            <span className="hidden sm:inline">{verdictState === "requesting" ? "Waiting..." : verdictState === "declined" ? "They said not yet" : "Skip to Verdict"}</span>
           </button>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-400" />
-            <span className="text-xs text-slate-400">Live</span>
+          <div className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
+            <span className="hidden sm:inline text-xs text-slate-500">Live</span>
           </div>
         </div>
       </header>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto flex flex-col">
+      <div className="flex-1 overflow-y-auto flex flex-col min-h-0">
         {/* Column headers */}
         <div className="flex sticky top-0 z-10 border-b border-slate-200">
-          <div className="flex-1 flex flex-col items-center gap-1 bg-blue-50 py-3">
-            <svg viewBox="0 0 24 24" className="w-8 h-8 fill-blue-300" xmlns="http://www.w3.org/2000/svg">
+          <div className="flex-1 flex flex-col items-center gap-0.5 bg-blue-50 py-2">
+            <svg viewBox="0 0 24 24" className="w-6 h-6 sm:w-8 sm:h-8 fill-blue-300" xmlns="http://www.w3.org/2000/svg">
               <circle cx="12" cy="5" r="3.5" />
               <path d="M9 10h6l1 5h-2l-.5 6h-3L10 15H8l1-5z" />
             </svg>
             <span className="text-xs font-semibold text-blue-700">Husband</span>
           </div>
           <div className="w-px bg-slate-200" />
-          <div className="flex-1 flex flex-col items-center gap-1 bg-rose-50 py-3">
-            <svg viewBox="0 0 24 24" className="w-8 h-8 fill-rose-300" xmlns="http://www.w3.org/2000/svg">
+          <div className="flex-1 flex flex-col items-center gap-0.5 bg-rose-50 py-2">
+            <svg viewBox="0 0 24 24" className="w-6 h-6 sm:w-8 sm:h-8 fill-rose-300" xmlns="http://www.w3.org/2000/svg">
               <circle cx="12" cy="5" r="3.5" />
               <path d="M9 10h6l.5 4H17l-2 7h-2l-.5-4h-1l-.5 4H9L7 14h1.5L9 10z" />
             </svg>
@@ -521,6 +516,63 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
           );
         })}
 
+        {sessionEnded && (
+          <div className="flex flex-col items-center gap-3 px-6 py-6 bg-slate-50 border-b border-slate-200">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Case closed</p>
+            {newFightState === "receiving" ? (
+              <>
+                <p className="text-slate-700 text-sm font-medium">The other person wants to go again. Are you in?</p>
+                <div className="flex gap-3 w-full max-w-xs">
+                  <button
+                    onClick={async () => {
+                      setNewFightState("idle");
+                      await channelRef.current?.send({ type: "broadcast", event: "new_fight_declined", payload: {} });
+                    }}
+                    className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
+                  >
+                    Not yet
+                  </button>
+                  <button
+                    onClick={async () => {
+                      setNewFightState("idle");
+                      setSessionEnded(false);
+                      await channelRef.current?.send({ type: "broadcast", event: "new_fight_accepted", payload: {} });
+                      await supabase.from("messages").delete().eq("room_id", roomId);
+                      setMessages([]);
+                    }}
+                    className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors"
+                  >
+                    Let&apos;s go
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-slate-600 text-sm">Would you like to have another argument?</p>
+                <div className="flex gap-3 w-full max-w-xs">
+                  <a
+                    href="/"
+                    className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors text-center"
+                  >
+                    No, we&apos;re good
+                  </a>
+                  <button
+                    onClick={async () => {
+                      if (!channelRef.current || newFightState !== "idle") return;
+                      setNewFightState("requesting");
+                      await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
+                    }}
+                    disabled={newFightState === "requesting"}
+                    className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors disabled:opacity-50"
+                  >
+                    {newFightState === "requesting" ? "Waiting..." : "Go again"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {botTyping && (
           <div className="flex flex-col items-center gap-1 px-4 py-3 border-b border-slate-100 bg-amber-50/40">
             <div className="flex items-center gap-1.5">
@@ -574,92 +626,6 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
           </div>
         </div>
       )}
-
-      {/* Session ended overlay */}
-      {sessionEnded && (() => {
-        const verdictMsg = [...messages].reverse().find((m) => m.role === "bot" && m.verdict);
-        const winner = verdictMsg?.verdict?.winner;
-        const loser = winner === "husband" ? "wife" : "husband";
-        return (
-          <div className="absolute inset-0 bg-slate-900/80 flex items-center justify-center z-20 overflow-y-auto py-6">
-            <div className="bg-white rounded-2xl shadow-2xl px-8 py-8 max-w-sm w-full mx-4 text-center">
-              <DrPhilIcon className="w-14 h-14 fill-amber-500 mx-auto mb-4" />
-              <p className="text-slate-800 font-black text-xl mb-1">Case closed.</p>
-              <p className="text-slate-500 text-sm mb-5">I&apos;ve resolved your issue. The truth has been spoken.</p>
-
-              {winner && (
-                <div className="mb-6">
-                  <div className="flex gap-2 mb-4">
-                    <span className="flex-1 py-2 rounded-xl font-bold text-sm bg-green-100 text-green-800 border border-green-300 capitalize">
-                      {winner} ✓ Right
-                    </span>
-                    <span className="flex-1 py-2 rounded-xl font-bold text-sm bg-red-100 text-red-800 border border-red-300 capitalize">
-                      {loser} ✗ Wrong
-                    </span>
-                  </div>
-                  {verdictMsg && (
-                    <p className="text-amber-900 text-sm italic leading-relaxed bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                      &ldquo;{verdictMsg.text}&rdquo;
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {newFightState === "receiving" ? (
-                <>
-                  <p className="text-slate-800 font-semibold text-sm mb-5">The other person wants to go again. Are you in?</p>
-                  <div className="flex gap-3">
-                    <button
-                      onClick={async () => {
-                        setNewFightState("idle");
-                        await channelRef.current?.send({ type: "broadcast", event: "new_fight_declined", payload: {} });
-                      }}
-                      className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
-                    >
-                      Not yet
-                    </button>
-                    <button
-                      onClick={async () => {
-                        setNewFightState("idle");
-                        setSessionEnded(false);
-                        await channelRef.current?.send({ type: "broadcast", event: "new_fight_accepted", payload: {} });
-                        await supabase.from("messages").delete().eq("room_id", roomId);
-                        setMessages([]);
-                      }}
-                      className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors"
-                    >
-                      Let&apos;s go
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-slate-500 text-sm mb-5">Would you like to have another argument?</p>
-                  <div className="flex flex-col gap-3">
-                    <button
-                      onClick={async () => {
-                        if (!channelRef.current || newFightState !== "idle") return;
-                        setNewFightState("requesting");
-                        await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
-                      }}
-                      disabled={newFightState === "requesting"}
-                      className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
-                    >
-                      {newFightState === "requesting" ? "Waiting for them..." : "Yes, let\u2019s go again"}
-                    </button>
-                    <a
-                      href="/"
-                      className="w-full py-3 border border-slate-200 text-slate-500 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors block"
-                    >
-                      No, we&apos;re good
-                    </a>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Verdict request overlay */}
       {verdictState === "receiving" && verdictRequester && (
@@ -716,7 +682,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
       )}
 
       {/* Input */}
-      <div className="border-t border-slate-200 bg-white px-4 py-3 space-y-2 mb-[100px]">
+      <div className="shrink-0 border-t border-slate-200 bg-white px-3 pt-2 pb-[env(safe-area-inset-bottom,12px)] space-y-2">
         <div className={`text-center text-xs font-medium py-1 rounded-lg ${
           myRole === "husband" ? "bg-blue-100 text-blue-800" : myRole === "wife" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-400"
         }`}>
@@ -730,13 +696,13 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={botTyping || !myRole}
-            placeholder={botTyping ? "Dr. Phil is thinking..." : `Speaking as ${myRole ?? "..."}...`}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white disabled:opacity-50"
+            placeholder={botTyping ? "Dr. Phil is thinking..." : `Your argument...`}
+            className="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white disabled:opacity-50"
           />
           <button
             onClick={handleSend}
             disabled={!input.trim() || botTyping}
-            className="px-4 py-2.5 bg-slate-800 text-white rounded-xl text-sm font-medium hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-3 bg-slate-800 text-white rounded-xl text-sm font-medium hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             Send
           </button>

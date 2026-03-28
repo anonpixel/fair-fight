@@ -47,6 +47,34 @@ export default function Home() {
   const [joinCode, setJoinCode] = useState("");
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState("");
+  const [phone, setPhone] = useState("");
+  const [smsStatus, setSmsStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [smsError, setSmsError] = useState("");
+
+  async function handleSmsInvite() {
+    if (!phone.trim()) return;
+    setSmsStatus("sending");
+    setSmsError("");
+
+    const lastRoom = localStorage.getItem("last_room");
+    const code = lastRoom || generateRoomCode();
+    if (!lastRoom) localStorage.setItem("last_room", code);
+
+    const res = await fetch("/api/invite", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: phone.trim(), roomId: code, role: "wife" }),
+    });
+
+    if (res.ok) {
+      setSmsStatus("sent");
+      router.push(`/room/${code}`);
+    } else {
+      const data = await res.json();
+      setSmsError(data.error || "Failed to send SMS");
+      setSmsStatus("error");
+    }
+  }
 
   async function handleStart() {
     const lastRoom = localStorage.getItem("last_room");
@@ -141,6 +169,34 @@ export default function Home() {
               </div>
             )}
           </div>
+
+          {/* SMS invite */}
+          <div className="mt-8 max-w-sm mx-auto">
+            <div className="relative flex items-center gap-2 mb-3">
+              <div className="flex-1 h-px bg-white/10" />
+              <span className="text-xs text-slate-500">or challenge someone by text</span>
+              <div className="flex-1 h-px bg-white/10" />
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => { setPhone(e.target.value); setSmsStatus("idle"); setSmsError(""); }}
+                onKeyDown={(e) => e.key === "Enter" && handleSmsInvite()}
+                placeholder="+1 (555) 000-0000"
+                className="flex-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-white/30"
+              />
+              <button
+                onClick={handleSmsInvite}
+                disabled={!phone.trim() || smsStatus === "sending"}
+                className="px-4 py-3 bg-white text-slate-900 rounded-xl text-sm font-bold hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {smsStatus === "sending" ? "Sending..." : "Send"}
+              </button>
+            </div>
+            {smsStatus === "error" && <p className="text-red-400 text-xs mt-2">{smsError}</p>}
+          </div>
+
         </div>
       </section>
 
