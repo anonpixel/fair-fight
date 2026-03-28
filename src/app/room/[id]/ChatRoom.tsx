@@ -390,7 +390,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
   const humanMessages = messages.filter((m) => m.role !== "bot");
 
   return (
-    <div className="relative flex flex-col h-screen bg-slate-50">
+    <div className="relative flex flex-col h-dvh bg-slate-50">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-700 shadow-sm">
         <div className="flex items-center gap-3">
