@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { getMediatorById } from "@/lib/mediators";
 
 type Role = "husband" | "wife" | "bot";
 
@@ -35,7 +36,7 @@ const ROLE_STYLES: Record<Role, { bubble: string; label: string; align: string }
   },
   bot: {
     bubble: "bg-amber-50 text-amber-900 border border-amber-200 italic",
-    label: "Dr. Phil",
+    label: "Mediator",
     align: "items-center",
   },
 };
@@ -52,7 +53,8 @@ function dbToMessage(row: DbMessage): Message {
 async function callMediator(
   messages: Message[],
   verdict: boolean,
-  onChunk: (chunk: string) => void
+  onChunk: (chunk: string) => void,
+  mediatorId: string = "drphil"
 ): Promise<string> {
   const res = await fetch("/api/mediate", {
     method: "POST",
@@ -60,6 +62,7 @@ async function callMediator(
     body: JSON.stringify({
       messages: messages.filter((m) => m.role !== "bot"),
       verdict,
+      mediatorId,
     }),
   });
 
@@ -80,6 +83,23 @@ async function callMediator(
   return full;
 }
 
+function FairFightLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 88 56" className={className} xmlns="http://www.w3.org/2000/svg" aria-label="Fair Fight">
+      <rect x="1" y="1" width="52" height="38" rx="10" fill="#3b82f6" />
+      <path d="M10,39 L24,39 L8,53 Z" fill="#3b82f6" />
+      <rect x="35" y="1" width="52" height="38" rx="10" fill="#f43f5e" />
+      <path d="M64,39 L78,39 L80,53 Z" fill="#f43f5e" />
+      <circle cx="18" cy="20" r="3.5" fill="white" opacity="0.7" />
+      <circle cx="29" cy="20" r="3.5" fill="white" opacity="0.7" />
+      <circle cx="40" cy="20" r="3.5" fill="white" opacity="0.7" />
+      <circle cx="48" cy="20" r="3.5" fill="white" opacity="0.7" />
+      <circle cx="59" cy="20" r="3.5" fill="white" opacity="0.7" />
+      <circle cx="70" cy="20" r="3.5" fill="white" opacity="0.7" />
+    </svg>
+  );
+}
+
 function DrPhilIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} xmlns="http://www.w3.org/2000/svg">
@@ -96,7 +116,7 @@ function DrPhilIcon({ className }: { className?: string }) {
   );
 }
 
-function VerdictCard({ text, winner }: { text: string; winner: "husband" | "wife" }) {
+function VerdictCard({ text, winner, mediatorId }: { text: string; winner: "husband" | "wife"; mediatorId: string }) {
   return (
     <div className="flex flex-col items-center gap-3 w-full px-2">
       <div className="max-w-lg w-full px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm leading-relaxed text-center italic">
@@ -104,19 +124,19 @@ function VerdictCard({ text, winner }: { text: string; winner: "husband" | "wife
       </div>
       <div className="flex items-center gap-3 w-full max-w-lg justify-center">
         <span className={`flex-1 text-center py-2 rounded-xl font-bold text-sm ${
-          winner === "husband" ? "bg-green-100 text-green-800 border border-green-300" : "bg-red-100 text-red-800 border border-red-300"
+          winner === "husband" ? "bg-red-100 text-red-800 border border-red-300" : "bg-green-100 text-green-800 border border-green-300"
         }`}>
-          Husband — {winner === "husband" ? "✓ RIGHT" : "✗ WRONG"}
+          Husband — {winner === "husband" ? "✗ WRONG" : "✓ RIGHT"}
         </span>
         <span className={`flex-1 text-center py-2 rounded-xl font-bold text-sm ${
-          winner === "wife" ? "bg-green-100 text-green-800 border border-green-300" : "bg-red-100 text-red-800 border border-red-300"
+          winner === "wife" ? "bg-red-100 text-red-800 border border-red-300" : "bg-green-100 text-green-800 border border-green-300"
         }`}>
-          Wife — {winner === "wife" ? "✓ RIGHT" : "✗ WRONG"}
+          Wife — {winner === "wife" ? "✗ WRONG" : "✓ RIGHT"}
         </span>
       </div>
       <span className="flex items-center gap-1.5 text-xs text-slate-400">
         <DrPhilIcon className="w-4 h-4 fill-slate-400" />
-        Dr. Phil&apos;s Ruling
+        {getMediatorById(mediatorId).name}&apos;s Ruling
       </span>
     </div>
   );
@@ -152,12 +172,22 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
   const messagesRef = useRef<Message[]>([]);
   const runMediatorRef = useRef<(msgs: Message[], verdict: boolean) => Promise<void>>(() => Promise.resolve());
 
+  const [mediatorId, setMediatorId] = useState(searchParams.get("mediator") ?? "drphil");
+
   // Assign role on mount and track last room
   useEffect(() => {
     const urlRole = searchParams.get("role");
     const role = getOrAssignRole(roomId, urlRole);
     setMyRole(role);
     localStorage.setItem("last_room", roomId);
+    const urlMediator = searchParams.get("mediator");
+    if (urlMediator) {
+      localStorage.setItem(`mediator_${roomId}`, urlMediator);
+      setMediatorId(urlMediator);
+    } else {
+      const saved = localStorage.getItem(`mediator_${roomId}`);
+      if (saved) setMediatorId(saved);
+    }
   }, [roomId, searchParams]);
 
   // Track presence whenever role is set
@@ -301,7 +331,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
         if (existing) return prev.map((m) => m.id === localBotId ? { ...m, text: displayText } : m);
         return [...prev, { id: localBotId, role: "bot", text: displayText }];
       });
-    });
+    }, mediatorId);
 
     if (!verdictMode && (full.trim() === "PASS" || full.trim() === "")) {
       setMessages((prev) => prev.filter((m) => m.id !== localBotId));
@@ -370,6 +400,34 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
     });
   }
 
+  async function handleDebugRound() {
+    if (botTyping || sessionEnded) return;
+    const scenarios = [
+      ["I never said she could buy it. I was asleep.", "You literally nodded. That counts."],
+      ["I did the dishes last week so we're even.", "Rinsing one cup is not doing the dishes."],
+      ["I was only five minutes late. That's basically on time.", "You were 40 minutes late. I have the texts."],
+      ["I told you I didn't want a big birthday thing.", "You say that every year and then sulk when nothing happens."],
+      ["I never said I hated your mother. I said she was a lot.", "That's the same thing and you know it."],
+      ["The thermostat is fine where it is.", "It is 64 degrees. I can see my breath."],
+      ["I mentioned the work trip in passing like two months ago.", "You did not. I would have remembered that."],
+      ["I was just being friendly. It wasn't flirting.", "You gave him your number. That's not friendly, that's a sequel."],
+      ["I didn't forget our anniversary. I was planning something.", "It's 11pm and you just asked me what day it is."],
+      ["The dog loves sleeping in the bed. You're being cruel.", "The dog has its own bed. A better bed. An orthopedic bed."],
+    ];
+    const [husbandText, wifeText] = scenarios[Math.floor(Math.random() * scenarios.length)];
+    const husbandId = await saveMessage("husband", husbandText);
+    const wifeId = await saveMessage("wife", wifeText);
+    const seeded: Message[] = [
+      { id: husbandId, role: "husband", text: husbandText },
+      { id: wifeId, role: "wife", text: wifeText },
+    ];
+    setMessages((prev) => {
+      const existingIds = new Set(prev.map((m) => m.id));
+      return [...prev, ...seeded.filter((m) => !existingIds.has(m.id))];
+    });
+    await runMediator([...messages, ...seeded], true);
+  }
+
   async function handleSend() {
     const text = input.trim();
     if (!text || botTyping || !myRole) return;
@@ -395,13 +453,16 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
   const humanMessages = messages.filter((m) => m.role !== "bot");
 
   return (
-    <div className="relative flex flex-col h-[100dvh] bg-slate-50">
+    <div className="relative flex flex-col h-[100dvh] overflow-hidden bg-slate-50">
       {/* Header */}
       <header className="grid grid-cols-3 items-center px-3 py-2.5 bg-slate-900 border-b border-slate-700 shadow-sm shrink-0">
         {/* Left — brand */}
         <div>
-          <a href="/" className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-rose-400 hover:opacity-80 transition-opacity">
-            Fair Fight
+          <a href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+            <FairFightLogo className="w-8 h-auto" />
+            <span className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-rose-400">
+              Fair Fight
+            </span>
           </a>
         </div>
 
@@ -425,10 +486,18 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
         {/* Right — verdict + live */}
         <div className="flex items-center justify-end gap-2">
           <button
+            onClick={handleDebugRound}
+            disabled={botTyping || sessionEnded}
+            className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-orange-700/60 text-orange-300 border border-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            title="Debug: run one round with a verdict"
+          >
+            🐛
+          </button>
+          <button
             onClick={handleVerdictRequest}
-            disabled={botTyping || humanMessages.length < 2 || verdictState !== "idle"}
+            disabled={botTyping || humanMessages.length < 2 || verdictState !== "idle" || sessionEnded}
             className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg disabled:cursor-not-allowed transition-colors ${
-              humanMessages.length < 2 ? "invisible" : ""
+              humanMessages.length < 2 || sessionEnded ? "invisible" : ""
             } ${
               verdictState === "declined"
                 ? "bg-red-900/50 text-red-400 border border-red-700"
@@ -468,7 +537,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
 
         {messages.length === 0 && (
           <p className="text-center text-slate-400 text-sm mt-12 px-4">
-            Start the conversation. Dr. Phil will step in when needed.
+            Start the conversation. {getMediatorById(mediatorId).name} will step in when needed.
           </p>
         )}
 
@@ -476,7 +545,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
           if (msg.role === "bot" && msg.verdict) {
             return (
               <div key={msg.id} className="flex justify-center px-4 py-3 border-b border-slate-100 bg-amber-50/40">
-                <VerdictCard text={msg.text} winner={msg.verdict.winner} />
+                <VerdictCard text={msg.text} winner={msg.verdict.winner} mediatorId={mediatorId} />
               </div>
             );
           }
@@ -486,7 +555,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
               <div key={msg.id} className="flex flex-col items-center gap-1 px-4 py-3 border-b border-slate-100 bg-amber-50/40">
                 <div className="flex items-center gap-1.5">
                   <DrPhilIcon className="w-5 h-5 fill-amber-500" />
-                  <span className="text-xs font-medium text-amber-700">Dr. Phil</span>
+                  <span className="text-xs font-medium text-amber-700">{getMediatorById(mediatorId).emoji} {getMediatorById(mediatorId).name}</span>
                 </div>
                 <div className="max-w-sm w-full px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm leading-relaxed text-center italic">
                   {msg.text}
@@ -517,58 +586,65 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
         })}
 
         {sessionEnded && (
-          <div className="flex flex-col items-center gap-3 px-6 py-6 bg-slate-50 border-b border-slate-200">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Case closed</p>
+          <div className="flex flex-col items-center gap-4 px-6 py-8 mx-3 my-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-2xl">⚖️</span>
+              <p className="text-base font-black text-slate-900 tracking-tight">Fight over.</p>
+              <p className="text-sm text-slate-500">
+                {newFightState === "receiving"
+                  ? "The other person wants a rematch. Are you in?"
+                  : newFightState === "requesting"
+                  ? "Waiting for the other person..."
+                  : newFightState === "declined"
+                  ? "They're not ready for a rematch."
+                  : "Want another round?"}
+              </p>
+            </div>
+
             {newFightState === "receiving" ? (
-              <>
-                <p className="text-slate-700 text-sm font-medium">The other person wants to go again. Are you in?</p>
-                <div className="flex gap-3 w-full max-w-xs">
-                  <button
-                    onClick={async () => {
-                      setNewFightState("idle");
-                      await channelRef.current?.send({ type: "broadcast", event: "new_fight_declined", payload: {} });
-                    }}
-                    className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
-                  >
-                    Not yet
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setNewFightState("idle");
-                      setSessionEnded(false);
-                      await channelRef.current?.send({ type: "broadcast", event: "new_fight_accepted", payload: {} });
-                      await supabase.from("messages").delete().eq("room_id", roomId);
-                      setMessages([]);
-                    }}
-                    className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors"
-                  >
-                    Let&apos;s go
-                  </button>
-                </div>
-              </>
+              <div className="flex gap-3 w-full max-w-xs">
+                <button
+                  onClick={async () => {
+                    setNewFightState("idle");
+                    await channelRef.current?.send({ type: "broadcast", event: "new_fight_declined", payload: {} });
+                  }}
+                  className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
+                >
+                  No thanks
+                </button>
+                <button
+                  onClick={async () => {
+                    setNewFightState("idle");
+                    setSessionEnded(false);
+                    await channelRef.current?.send({ type: "broadcast", event: "new_fight_accepted", payload: {} });
+                    await supabase.from("messages").delete().eq("room_id", roomId);
+                    setMessages([]);
+                  }}
+                  className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition-colors"
+                >
+                  Let&apos;s go
+                </button>
+              </div>
             ) : (
-              <>
-                <p className="text-slate-600 text-sm">Would you like to have another argument?</p>
-                <div className="flex gap-3 w-full max-w-xs">
-                  <a
-                    href="/"
-                    className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors text-center"
-                  >
-                    No, we&apos;re good
-                  </a>
-                  <button
-                    onClick={async () => {
-                      if (!channelRef.current || newFightState !== "idle") return;
-                      setNewFightState("requesting");
-                      await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
-                    }}
-                    disabled={newFightState === "requesting"}
-                    className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors disabled:opacity-50"
-                  >
-                    {newFightState === "requesting" ? "Waiting..." : "Go again"}
-                  </button>
-                </div>
-              </>
+              <div className="flex gap-3 w-full max-w-xs">
+                <a
+                  href="/"
+                  className="flex-1 py-2.5 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors text-center"
+                >
+                  We&apos;re good
+                </a>
+                <button
+                  onClick={async () => {
+                    if (!channelRef.current || newFightState !== "idle") return;
+                    setNewFightState("requesting");
+                    await channelRef.current.send({ type: "broadcast", event: "new_fight_request", payload: {} });
+                  }}
+                  disabled={newFightState !== "idle"}
+                  className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition-colors disabled:opacity-50"
+                >
+                  {newFightState === "requesting" ? "Waiting..." : "Fight again"}
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -577,7 +653,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
           <div className="flex flex-col items-center gap-1 px-4 py-3 border-b border-slate-100 bg-amber-50/40">
             <div className="flex items-center gap-1.5">
               <DrPhilIcon className="w-5 h-5 fill-amber-500" />
-              <span className="text-xs font-medium text-amber-700">Dr. Phil</span>
+              <span className="text-xs font-medium text-amber-700">{getMediatorById(mediatorId).emoji} {getMediatorById(mediatorId).name}</span>
             </div>
             <div className="px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 text-sm">
               <span className="animate-pulse">thinking...</span>
@@ -594,46 +670,13 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
         <div ref={bottomRef} />
       </div>
 
-      {/* New Fight receiving overlay */}
-      {newFightState === "receiving" && (
-        <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
-          <div className="bg-white rounded-2xl shadow-xl px-6 py-5 max-w-sm w-full mx-4 text-center">
-            <p className="text-slate-800 font-semibold mb-1">Start a new fight?</p>
-            <p className="text-slate-500 text-sm mb-5">The other person wants to clear this conversation and start fresh.</p>
-            <div className="flex gap-3">
-              <button
-                onClick={async () => {
-                  setNewFightState("idle");
-                  await channelRef.current?.send({ type: "broadcast", event: "new_fight_declined", payload: {} });
-                }}
-                className="flex-1 py-2 border border-slate-300 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
-              >
-                Not yet
-              </button>
-              <button
-                onClick={async () => {
-                  setNewFightState("idle");
-                  setSessionEnded(false);
-                  await channelRef.current?.send({ type: "broadcast", event: "new_fight_accepted", payload: {} });
-                  await supabase.from("messages").delete().eq("room_id", roomId);
-                  setMessages([]);
-                }}
-                className="flex-1 py-2 bg-slate-800 text-white rounded-xl text-sm font-medium hover:bg-slate-700 transition-colors"
-              >
-                Let&apos;s go
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Verdict request overlay */}
       {verdictState === "receiving" && verdictRequester && (
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
           <div className="bg-white rounded-2xl shadow-xl px-6 py-5 max-w-sm w-full mx-4 text-center">
             <p className="text-slate-800 font-semibold mb-1">Skip to Verdict?</p>
             <p className="text-slate-500 text-sm mb-5">
-              <span className="capitalize">{verdictRequester}</span> wants Dr. Phil to deliver a final ruling now.
+              <span className="capitalize">{verdictRequester}</span> wants {getMediatorById(mediatorId).name} to deliver a final ruling now.
             </p>
             <div className="flex gap-3">
               <button
@@ -682,30 +725,46 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
       )}
 
       {/* Input */}
-      <div className="shrink-0 border-t border-slate-200 bg-white px-3 pt-2 pb-[env(safe-area-inset-bottom,12px)] space-y-2">
-        <div className={`text-center text-xs font-medium py-1 rounded-lg ${
-          myRole === "husband" ? "bg-blue-100 text-blue-800" : myRole === "wife" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-400"
-        }`}>
-          {myRole ? `Speaking as ${myRole.charAt(0).toUpperCase() + myRole.slice(1)}` : "Joining..."}
-        </div>
+      <div className="shrink-0 border-t border-slate-200 bg-white px-3 pt-2 pb-3 space-y-2">
+        {sessionEnded ? (
+          <div className="text-center text-xs font-semibold py-2 rounded-lg bg-slate-100 text-slate-500 uppercase tracking-widest">
+            Case Closed — Scroll up to respond
+          </div>
+        ) : (
+          <>
+            <div className={`text-center text-xs font-medium py-1 rounded-lg ${
+              myRole === "husband" ? "bg-blue-100 text-blue-800" : myRole === "wife" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-400"
+            }`}>
+              {myRole ? `Speaking as ${myRole.charAt(0).toUpperCase() + myRole.slice(1)}` : "Joining..."}
+            </div>
 
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={botTyping || !myRole}
-            placeholder={botTyping ? "Dr. Phil is thinking..." : `Your argument...`}
-            className="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white disabled:opacity-50"
-          />
-          <button
-            onClick={handleSend}
-            disabled={!input.trim() || botTyping}
-            className="px-4 py-3 bg-slate-800 text-white rounded-xl text-sm font-medium hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            Send
-          </button>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={botTyping || !myRole}
+                placeholder={botTyping ? `${getMediatorById(mediatorId).name} is thinking...` : `Your argument...`}
+                className="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white disabled:opacity-50"
+              />
+              <button
+                onClick={handleSend}
+                disabled={!input.trim() || botTyping}
+                className="px-4 py-3 bg-slate-800 text-white rounded-xl text-sm font-medium hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Send
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Ad footer */}
+      <div className="shrink-0 bg-slate-50 border-t border-slate-200 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom,12px)+12px)] flex flex-col items-center gap-1">
+        <p className="text-[9px] uppercase tracking-widest text-slate-400">Advertisement</p>
+        <div className="w-full max-w-sm h-14 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center">
+          <span className="text-xs text-slate-400">320 × 50 ad unit</span>
         </div>
       </div>
     </div>
