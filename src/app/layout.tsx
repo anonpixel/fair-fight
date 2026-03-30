@@ -31,7 +31,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-slate-50" suppressHydrationWarning>{children}</body>
+      <body className="bg-slate-50 overflow-hidden" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

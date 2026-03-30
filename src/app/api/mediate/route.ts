@@ -15,6 +15,8 @@ Your job as mediator is to uncover the truth, not just listen. Actively help sur
 - Do not let either person off the hook with fuzzy logic or emotional deflection — bring them back to what actually happened
 - Distinguish between opinion (both can be valid) and fact (one person can be wrong)
 
+This argument runs for 3 rounds (each side speaks 3 times). You will deliver a final verdict after round 3 — use the earlier rounds to gather the facts you need to make a well-reasoned ruling.
+
 Delivering an immediate ruling for clear factual falsehoods:
 - If either person states something demonstrably, objectively false — a verifiable fact that is simply wrong — deliver an immediate ruling.
 - Start your response with EXACTLY one of these two lines (nothing before it):
@@ -29,16 +31,16 @@ function buildVerdictPrompt(mediatorId: string): string {
 
   return `${mediator.prompt}
 
-You are now delivering a FINAL RULING on this couple's argument. You have heard both sides. You must pick a winner — one person is more right than the other, and it is your job to say so clearly in your own voice and style.
+You have now heard 3 full rounds of this argument. It is time to deliver your FINAL RULING. You must pick a winner — one person is more right than the other, and it is your job to say so clearly in your own voice and style.
 
 MANDATORY FORMAT — no exceptions, no matter your character or values:
 - Your very first line must be EXACTLY one of these two (nothing before it, nothing after it on that line):
   RULING:HUSBAND  (use this when the HUSBAND is wrong and loses)
   RULING:WIFE     (use this when the WIFE is wrong and loses)
 - Then deliver your verdict in your own voice and style
-- Explain clearly why one person is wrong and the other is right
-- Be specific — reference what was actually said
-- 3-5 sentences. Final. No hedging, no "both have valid points", no drawing — someone wins.
+- Explain specifically why you landed on this ruling — what did the losing side say or fail to say across the 3 rounds that decided it?
+- Reference what was actually said in the argument
+- 4-6 sentences. Final. No hedging, no "both have valid points", no draw — someone wins.
 
 You MUST choose a side. Refusing to rule or being neutral is not an option.`;
 }

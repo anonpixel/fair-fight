@@ -135,8 +135,7 @@ function VerdictCard({ text, winner, mediatorId }: { text: string; winner: "husb
         </span>
       </div>
       <span className="flex items-center gap-1.5 text-xs text-slate-400">
-        <DrPhilIcon className="w-4 h-4 fill-slate-400" />
-        {getMediatorById(mediatorId).name}&apos;s Ruling
+        {getMediatorById(mediatorId).emoji} {getMediatorById(mediatorId).name}&apos;s Ruling
       </span>
     </div>
   );
@@ -293,7 +292,7 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
 
   const copyLink = useCallback(() => {
     const oppositeRole = myRole === "husband" ? "wife" : "husband";
-    navigator.clipboard.writeText(`${window.location.origin}/room/${roomId}?role=${oppositeRole}`);
+    navigator.clipboard.writeText(`${window.location.origin}/room/${roomId}?role=${oppositeRole}&mediator=${mediatorId}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }, [roomId, myRole]);
@@ -438,8 +437,12 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
     const updated = [...messages, newMessage];
     setMessages(updated);
 
-    if (updated.filter((m) => m.role !== "bot").length >= 2) {
-      await runMediator(updated, false);
+    const nonBot = updated.filter((m) => m.role !== "bot");
+    if (nonBot.length >= 2) {
+      const husbandCount = nonBot.filter((m) => m.role === "husband").length;
+      const wifeCount = nonBot.filter((m) => m.role === "wife").length;
+      const autoVerdict = husbandCount >= 3 && wifeCount >= 3;
+      await runMediator(updated, autoVerdict);
     }
   }
 
@@ -554,7 +557,6 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
             return (
               <div key={msg.id} className="flex flex-col items-center gap-1 px-4 py-3 border-b border-slate-100 bg-amber-50/40">
                 <div className="flex items-center gap-1.5">
-                  <DrPhilIcon className="w-5 h-5 fill-amber-500" />
                   <span className="text-xs font-medium text-amber-700">{getMediatorById(mediatorId).emoji} {getMediatorById(mediatorId).name}</span>
                 </div>
                 <div className="max-w-sm w-full px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm leading-relaxed text-center italic">
@@ -652,7 +654,6 @@ export default function ChatRoom({ roomId }: { roomId: string }) {
         {botTyping && (
           <div className="flex flex-col items-center gap-1 px-4 py-3 border-b border-slate-100 bg-amber-50/40">
             <div className="flex items-center gap-1.5">
-              <DrPhilIcon className="w-5 h-5 fill-amber-500" />
               <span className="text-xs font-medium text-amber-700">{getMediatorById(mediatorId).emoji} {getMediatorById(mediatorId).name}</span>
             </div>
             <div className="px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 text-sm">

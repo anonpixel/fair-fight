@@ -139,7 +139,7 @@ export default function Home() {
         </div>
 
         <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24 text-center">
-          <FairFightLogo className="w-48 sm:w-84 h-auto mx-auto mb-4 sm:mb-6 drop-shadow-lg" />
+          <FairFightLogo className="w-36 sm:w-[252px] h-auto mx-auto mb-4 sm:mb-6 drop-shadow-lg" />
 
           <h1 className="text-4xl sm:text-7xl font-black tracking-tight mb-4 sm:mb-6 leading-none">
             Stop arguing.<br />
